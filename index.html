@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng Chấm điểm Phát âm tiếng Anh (Mỹ)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: #fff;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        h2 { 
+            color: #2c3e50; 
+            margin-bottom: 5px;
+        }
+        p {
+            color: #7f8c8d;
+            margin-bottom: 20px;
+        }
+        .target-text {
+            font-size: 26px;
+            font-weight: bold;
+            color: #2980b9;
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #ecf0f1;
+            border-radius: 8px;
+            border-left: 5px solid #3498db;
+        }
+        button {
+            background-color: #e74c3c;
+            color: white;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(231, 76, 60, 0.3);
+        }
+        button:hover { 
+            background-color: #c0392b; 
+            transform: translateY(-2px);
+        }
+        button:disabled { 
+            background-color: #bdc3c7; 
+            cursor: not-allowed; 
+            box-shadow: none;
+            transform: none;
+        }
+        .result {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            font-size: 18px;
+            color: #34495e;
+            display: none;
+        }
+        .user-speech {
+            font-style: italic;
+            color: #16a085;
+            font-weight: 500;
+        }
+        .score {
+            font-size: 40px;
+            font-weight: 900;
+            margin-top: 15px;
+        }
+        .status { 
+            margin-top: 15px; 
+            font-size: 14px;
+            color: #95a5a6; 
+            height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Luyện Phát Âm (Anh - Mỹ)</h2>
+    <p>Nhấn nút ghi âm và đọc thật to câu dưới đây:</p>
+    
+    <div class="target-text" id="targetText">The quick brown fox jumps over the lazy dog.</div>
+    
+    <button id="recordBtn">🎙️ Bắt đầu Ghi âm</button>
+    <div class="status" id="statusText">Sẵn sàng</div>
+    
+    <div class="result" id="resultDiv">
+        <p><strong>Bạn vừa đọc:</strong> <br> <span class="user-speech" id="userSpeech"></span></p>
+        <div class="score" id="scoreDisplay"></div>
+    </div>
+</div>
+
+<script>
+    // Kiểm tra tính tương thích của trình duyệt với Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+        alert("Trình duyệt của bạn không hỗ trợ nhận diện giọng nói. Vui lòng sử dụng Google Chrome hoặc Microsoft Edge.");
+    } else {
+        const recognition = new SpeechRecognition();
+        
+        // Cấu hình ngôn ngữ Tiếng Anh (Mỹ)
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        const recordBtn = document.getElementById('recordBtn');
+        const statusText = document.getElementById('statusText');
+        const targetText = document.getElementById('targetText').innerText;
+        const resultDiv = document.getElementById('resultDiv');
+        const userSpeechDisplay = document.getElementById('userSpeech');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+
+        // Bắt đầu ghi âm khi nhấn nút
+        recordBtn.addEventListener('click', () => {
+            recognition.start();
+            recordBtn.disabled = true;
+            recordBtn.innerText = "Đang nghe...";
+            statusText.innerText = "Hãy bắt đầu nói. Trình duyệt sẽ tự ngắt khi bạn dừng lại.";
+            resultDiv.style.display = "none";
+        });
+
+        // Xử lý khi có kết quả trả về từ Google
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            userSpeechDisplay.innerText = `"${transcript}"`;
+            
+            // Tính điểm
+            const score = calculateScore(targetText, transcript);
+            scoreDisplay.innerText = score + "/100";
+            
+            // Đổi màu điểm số dựa trên kết quả
+            if(score >= 80) {
+                scoreDisplay.style.color = "#27ae60"; // Xanh lá: Tốt
+            } else if (score >= 50) {
+                scoreDisplay.style.color = "#f39c12"; // Cam: Trung bình
+            } else {
+                scoreDisplay.style.color = "#e74c3c"; // Đỏ: Cần cải thiện
+            }
+            
+            resultDiv.style.display = "block";
+        };
+
+        // Khi người dùng ngừng nói hoặc API tự ngắt
+        recognition.onspeechend = () => {
+            recognition.stop();
+            resetButton();
+        };
+
+        // Xử lý lỗi (ví dụ: từ chối quyền micro)
+        recognition.onerror = (event) => {
+            statusText.innerText = "Lỗi: " + event.error + ". Hãy kiểm tra lại quyền Micro.";
+            resetButton();
+        };
+
+        // Khôi phục trạng thái nút bấm
+        function resetButton() {
+            recordBtn.disabled = false;
+            recordBtn.innerText = "🎙️ Thử lại";
+            statusText.innerText = "Sẵn sàng";
+        }
+
+        // Thuật toán chấm điểm (đã tối ưu xử lý chuỗi và chống đếm trùng)
+        function calculateScore(target, spoken) {
+            // 1. Chuẩn hóa và tách từ (xóa dấu câu, chuyển chữ thường, loại bỏ khoảng trắng thừa)
+            const cleanTarget = target.toLowerCase().replace(/[.,!?]/g, '').trim().split(/\s+/);
+            const cleanSpoken = spoken.toLowerCase().replace(/[.,!?]/g, '').trim().split(/\s+/);
+
+            let matchCount = 0;
+            
+            // 2. Tạo bản sao của câu người dùng đọc để dễ dàng thao tác xóa
+            let spokenCopy = [...cleanSpoken];
+
+            // 3. So sánh từng từ trong câu gốc với câu đã đọc
+            cleanTarget.forEach(word => {
+                const index = spokenCopy.indexOf(word);
+                if (index !== -1) {
+                    matchCount++;
+                    // Nếu khớp, xóa từ đó khỏi bản sao để không bị đếm lặp lại
+                    spokenCopy.splice(index, 1); 
+                }
+            });
+
+            // 4. Tính phần trăm số từ đọc đúng
+            const rawScore = (matchCount / cleanTarget.length) * 100;
+            return Math.min(Math.round(rawScore), 100);
+        }
+    }
+</script>
+
+</body>
+</html>
